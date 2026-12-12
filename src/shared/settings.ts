@@ -6,25 +6,14 @@ export interface Settings {
   serverUrl: string;
   /** Bearer token for the server. Empty is allowed: a server in public mode needs none. */
   token: string;
-  /**
-   * Show DeArrow's community title for a video that has one. Only used when the DeArrow
-   * extension is not active on the page: when it is, its titles are left to it.
-   */
-  showCommunityTitles: boolean;
-  /** Where DeArrow's API is. Only changed for a mirror or a test. */
-  dearrowApiUrl: string;
   /** Put a small mark in front of a title that a model wrote. */
   markAiTitles: boolean;
 }
-
-export const DEFAULT_DEARROW_API_URL = "https://sponsor.ajay.app";
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   enabled: true,
   serverUrl: "",
   token: "",
-  showCommunityTitles: true,
-  dearrowApiUrl: DEFAULT_DEARROW_API_URL,
   markAiTitles: false,
 });
 
@@ -55,14 +44,10 @@ export function withDefaults(stored: unknown): Settings {
     typeof stored === "object" && stored !== null ? (stored as Record<string, unknown>) : {};
   const bool = (key: keyof Settings): boolean =>
     typeof raw[key] === "boolean" ? raw[key] : (DEFAULT_SETTINGS[key] as boolean);
-  const origin = (value: unknown, fallback: string): string =>
-    typeof value === "string" ? (normaliseServerUrl(value) ?? fallback) : fallback;
   return {
     enabled: bool("enabled"),
-    serverUrl: origin(raw.serverUrl, ""),
+    serverUrl: typeof raw.serverUrl === "string" ? (normaliseServerUrl(raw.serverUrl) ?? "") : "",
     token: typeof raw.token === "string" ? raw.token.trim() : "",
-    showCommunityTitles: bool("showCommunityTitles"),
-    dearrowApiUrl: origin(raw.dearrowApiUrl, DEFAULT_DEARROW_API_URL),
     markAiTitles: bool("markAiTitles"),
   };
 }

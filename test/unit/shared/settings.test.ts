@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  DEFAULT_DEARROW_API_URL,
   DEFAULT_SETTINGS,
   isConfigured,
   loadSettings,
@@ -59,16 +58,9 @@ describe("withDefaults", () => {
   it("answers the defaults for nothing, and for junk", () => {
     expect(withDefaults(undefined)).toEqual(DEFAULT_SETTINGS);
     expect(withDefaults("junk")).toEqual(DEFAULT_SETTINGS);
-    expect(
-      withDefaults({
-        enabled: "yes",
-        serverUrl: 5,
-        token: 7,
-        showCommunityTitles: 1,
-        dearrowApiUrl: "",
-        markAiTitles: null,
-      }),
-    ).toEqual(DEFAULT_SETTINGS);
+    expect(withDefaults({ enabled: "yes", serverUrl: 5, token: 7, markAiTitles: null })).toEqual(
+      DEFAULT_SETTINGS,
+    );
   });
 
   it("keeps good values and cleans the addresses and the token", () => {
@@ -77,21 +69,15 @@ describe("withDefaults", () => {
         enabled: false,
         serverUrl: "retitle.example.org/",
         token: "  abc  ",
-        showCommunityTitles: false,
-        dearrowApiUrl: "http://127.0.0.1:9000/",
         markAiTitles: true,
       }),
     ).toEqual({
       enabled: false,
       serverUrl: "https://retitle.example.org",
       token: "abc",
-      showCommunityTitles: false,
-      dearrowApiUrl: "http://127.0.0.1:9000",
       markAiTitles: true,
     });
-    expect(withDefaults({ dearrowApiUrl: "http://elsewhere.example" }).dearrowApiUrl).toBe(
-      DEFAULT_DEARROW_API_URL,
-    );
+    expect(withDefaults({ serverUrl: "http://elsewhere.example" }).serverUrl).toBe("");
   });
 });
 

@@ -4,12 +4,9 @@
  * answered with the matching answer type. Times are Unix seconds.
  */
 
-/** Who wrote a title: a model (the retitle server) or DeArrow's community. */
-export type TitleSource = "ai" | "community";
-
 export type TitleAnswer =
-  /** A title to show. The text is ready for display. */
-  | { kind: "title"; source: TitleSource; title: string }
+  /** A title from the retitle server. The text is ready for display. */
+  | { kind: "title"; title: string }
   /** Nothing to show for this video. Do not ask again before `retryAt`. */
   | { kind: "none"; retryAt: number }
   /** A title is being made, or the server is pacing itself. Ask again at `retryAt`. */
@@ -40,8 +37,8 @@ export interface StatusAnswer {
   backoffUntil?: number;
   /** The last failure, in plain words, for the options page. Never holds a video id or the token. */
   lastError?: string;
-  /** Titles kept on this computer. */
-  cached: { ai: number; community: number; none: number };
+  /** Answers kept on this computer: videos with a title, and videos known to have none. */
+  cached: { titles: number; none: number };
 }
 
 /** Options -> service worker: try a server address and token before they are saved. */
