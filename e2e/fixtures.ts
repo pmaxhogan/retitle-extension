@@ -20,6 +20,8 @@ export interface Harness {
   strays: string[];
   /** Fill in the options page with the mock server's address and token, and save. */
   configure(options?: { token?: string; markAiTitles?: boolean }): Promise<void>;
+  /** Open one of the extension's own pages, once it has loaded the settings and is wired up. */
+  openOwn(name: "options" | "popup"): Promise<Page>;
   /** Open a served page. */
   open(pathAndQuery: string): Promise<Page>;
 }
@@ -60,20 +62,33 @@ export const test = base.extend<{ harness: Harness }>({
     worker ??= await context.waitForEvent("serviceworker");
     const extensionId = worker.url().split("/")[2] ?? "";
 
+    // Both pages read the stored settings before they wire up their controls, and finish by
+    // writing the status line. A fill or a click before that is lost, so wait for it.
+    const openOwn = async (name: "options" | "popup"): Promise<Page> => {
+      const page = await context.newPage();
+      await page.goto(`chrome-extension://${extensionId}/${name}.html`);
+      await expect(page.locator("#status-line")).not.toHaveText("Checking...");
+      return page;
+    };
+
     const harness: Harness = {
       context,
       extensionId,
+      openOwn,
       server,
       serve: (pathAndQuery, html) => void pages.set(pathAndQuery, html),
       strays,
       configure: async (options = {}) => {
-        const page = await context.newPage();
-        await page.goto(`chrome-extension://${extensionId}/options.html`);
+        const page = await openOwn("options");
         const token = options.token ?? server.token;
+        // One write at a time: the switch saves by itself, and Save must come after it.
+        if (options.markAiTitles) {
+          await page.getByLabel(/mark ai titles/i).check();
+          await expect(page.locator("#message")).toHaveText("Saved.");
+        }
         await page.getByLabel(/server address/i).fill(server.origin);
         await page.getByLabel(/^token/i).fill(token);
         await page.getByRole("button", { name: /^save$/i }).click();
-        if (options.markAiTitles) await page.getByLabel(/mark ai titles/i).check();
         // Wait for what was stored, not for a message on the page: the page is closed next.
         await expect
           .poll(() =>

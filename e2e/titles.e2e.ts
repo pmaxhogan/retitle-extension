@@ -153,8 +153,7 @@ test("switching the extension off puts every title back", async ({ harness }) =>
   const tab = await harness.open(path);
   await expect(tab.locator(".retitle-title")).toHaveCount(1);
 
-  const popup = await harness.context.newPage();
-  await popup.goto(`chrome-extension://${harness.extensionId}/popup.html`);
+  const popup = await harness.openOwn("popup");
   await popup.getByRole("switch", { name: /show retitled titles/i }).uncheck();
 
   await expect(tab.locator(".retitle-title")).toHaveCount(0);
@@ -216,8 +215,7 @@ test("a server that has stopped writing new titles still gives the ones it has",
   await expect(tab.getByText(FRESH.title, { exact: true })).toBeVisible();
 
   // The options page says what is going on, in plain words.
-  const options = await harness.context.newPage();
-  await options.goto(`chrome-extension://${harness.extensionId}/options.html`);
+  const options = await harness.openOwn("options");
   await expect(options.locator("#status-line")).toContainText(
     /not writing new titles until .+\. Titles it already has still show\./,
   );
