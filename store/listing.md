@@ -99,8 +99,9 @@ manifest and with PRIVACY.md.
   Test (it should say the server works), press Save, then open https://www.youtube.com/ and watch
   the titles of videos on the home page and search results change to plain titles. Open a video: its
   title on the watch page changes too. Shorts are never changed.
-- Test server address: TODO-OWNER-FILLS-IN (a working https address of a retitle server)
-- Test token: TODO-OWNER-FILLS-IN (a token that server accepts, valid during review)
+- Test server address and test token: the owner types these into the dashboard only, never into this
+  repository: a working https address of a retitle server, and a token made for the review that the
+  owner revokes once the review is over.
 - Permissions: only `storage` and the content script on www.youtube.com. No host permissions.
 - Source code: https://github.com/pmaxhogan/retitle-extension (the server: https://github.com/pmaxhogan/retitle).
   The extension is built with esbuild and is not minified or obfuscated.
