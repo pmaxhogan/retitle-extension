@@ -105,7 +105,14 @@ manifest and with PRIVACY.md.
 - Source code: https://github.com/pmaxhogan/retitle-extension (the server: https://github.com/pmaxhogan/retitle).
   The extension is built with esbuild and is not minified or obfuscated.
 
-## Screenshots to take (1280x800, at least 1, up to 5)
+## Screenshots (1280x800, at least 1, up to 5)
+
+Taken so far, in `store/screenshots/` (the address in them is an example one):
+
+- `options-working-1280x800.png` - number 3 below.
+- `options-empty-1280x800.png` - number 4 below.
+
+Numbers 1, 2 and 5 need a real YouTube page and are still to take.
 
 Use a browser window sized so the capture is exactly 1280x800, with the extension installed and a
 working test server set. Do not show a real token or a real server address (use a test server).
