@@ -66,7 +66,7 @@ export const TIMING = Object.freeze({
 const TRACKED_SELECTOR = `${CARD_SELECTOR}, ${WATCH_SELECTOR}`;
 const IGNORED_SELECTOR = `.${OWN_CLASS}, .html5-video-player`;
 
-type MemoState = "asking" | "title" | "none" | "pending" | "failed" | "gaveup";
+type MemoState = "asking" | "title" | "none" | "backoff" | "pending" | "failed" | "gaveup";
 
 /** What the page remembers about one video. */
 interface Memo {
@@ -133,8 +133,11 @@ export class Controller {
   /** Bumped whenever remembered answers are thrown away; answers from before are ignored. */
   private generation = 0;
   private readonly memos = new Map<string, Memo>();
-  /** The worker said `off`: no asks until `until` (ms; Infinity until the settings change). */
-  private hold: { reason: OffReason; until: number } | null = null;
+  /**
+   * The worker said `off` for a reason that holds for every video (disabled, not
+   * configured, unauthorized): no asks until the settings change. A backoff is per video.
+   */
+  private hold: OffReason | null = null;
   private readonly tracked = new Map<Element, Tracked>();
   /** Our elements on the page, and the title each one stands in for. */
   private readonly shownBy = new WeakMap<Element, Tracked>();
@@ -245,7 +248,7 @@ export class Controller {
     this.watch = Controller.freshWatch();
   }
 
-  /** Forget remembered answers: all of them, or only the `off` hold and the `none` and failed ones. */
+  /** Forget remembered answers: all of them, or only the `off` hold and the per-video waits. */
   private forget(all: boolean): void {
     this.generation++;
     this.hold = null;
@@ -526,13 +529,7 @@ export class Controller {
   // ---- asking ----
 
   private maybeAsk(videoId: string, now: number): void {
-    if (this.hold) {
-      if (now < this.hold.until) {
-        if (Number.isFinite(this.hold.until)) this.wake(this.hold.until);
-        return;
-      }
-      this.hold = null;
-    }
+    if (this.hold) return;
     const memo = this.memos.get(videoId);
     if (memo) {
       if (memo.state === "asking" || memo.state === "gaveup" || memo.state === "title") return;
@@ -597,15 +594,18 @@ export class Controller {
         return;
       }
       case "off": {
-        this.memos.delete(videoId);
-        const until =
-          answer.reason !== "backoff"
-            ? Infinity
-            : answer.retryAt !== undefined
-              ? this.later(answer.retryAt, now)
-              : now + TIMING.backoffDefaultMs;
-        this.hold = { reason: answer.reason, until };
-        if (Number.isFinite(until)) this.wake(until);
+        if (answer.reason !== "backoff") {
+          this.memos.delete(videoId);
+          this.hold = answer.reason;
+          return;
+        }
+        // The worker still answers from its cache during a backoff; only this video waits.
+        const at =
+          answer.retryAt !== undefined
+            ? this.later(answer.retryAt, now)
+            : now + TIMING.backoffDefaultMs;
+        this.memos.set(videoId, { ...memo, state: "backoff", at });
+        this.wake(at);
         return;
       }
     }

@@ -566,20 +566,33 @@ describe("answers other than a title", () => {
     expect(ours()).toHaveLength(2);
   });
 
-  it("holds every ask during a backoff, then resumes", async () => {
+  it("backs off per video: other videos are still asked and shown", async () => {
     const replies: unknown[] = [];
     const h = harness("home.html", HOME, () => replies.shift());
     replies.push({ kind: "off", reason: "backoff", retryAt: Math.floor(h.clock.now / 1000) + 30 });
     await h.settle();
     h.setVisible(byCase("plain"));
     await h.settle();
-    h.setVisible(byCase("pp"));
-    await h.settle(10_000);
     expect(h.asked()).toEqual(["aaaaaaaaaa1"]);
-    replies.push({ kind: "title", title: "one" }, { kind: "title", title: "two" });
+    expect(ours()).toHaveLength(0);
+
+    replies.push({ kind: "title", title: "Cached title" });
+    h.setVisible(byCase("pp"));
+    await h.settle();
+    expect(h.asked()).toEqual(["aaaaaaaaaa1", "aaaaaaaaaa2"]);
+    expect(shownText(byCase("pp"))).toBe("Cached title");
+
+    // Not asked again before its retryAt, even when it comes back on screen.
+    h.setVisible(byCase("plain"), false);
+    h.setVisible(byCase("plain"));
+    await h.settle(10_000);
+    expect(h.asked()).toHaveLength(2);
+
+    replies.push({ kind: "title", title: "After the backoff" });
     await h.settle(21_000);
-    expect(h.asked()).toHaveLength(3);
-    expect(ours()).toHaveLength(2);
+    expect(h.asked()).toEqual(["aaaaaaaaaa1", "aaaaaaaaaa2", "aaaaaaaaaa1"]);
+    expect(shownText(byCase("plain"))).toBe("After the backoff");
+    expect(shownText(byCase("pp"))).toBe("Cached title");
   });
 
   it("backs off five minutes when the worker gives no retryAt", async () => {
