@@ -17,6 +17,23 @@ import {
   type Handler,
 } from "./helpers.ts";
 
+// The real hash runs on a thread pool, so two videos asked about together could finish in
+// either order and a test that counts on the order would fail now and then. A synchronous
+// SHA-256 gives the same values and keeps the order of events in every test fixed.
+vi.mock("../../../src/shared/hash.ts", async () => {
+  const { createHash } = await import("node:crypto");
+  const hex = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
+  return {
+    PREFIX_LENGTH: 4,
+    ENTRY_KEY_LENGTH: 32,
+    sha256Hex: (text: string): Promise<string> => Promise.resolve(hex(text)),
+    hashVideoId: (videoId: string): Promise<{ prefix: string; entryKey: string; full: string }> => {
+      const full = hex(videoId);
+      return Promise.resolve({ prefix: full.slice(0, 4), entryKey: full.slice(0, 32), full });
+    },
+  };
+});
+
 const ID = vid(1);
 
 /** A server that holds the given entries and answers a generate request with `generateBody`. */
@@ -200,12 +217,12 @@ describe("retitle:get - generate", () => {
     },
   );
 
-  it("answers a generate body that is not understood by stopping requests", async () => {
+  it("answers a generate body that is not understood by pausing new titles", async () => {
     const t = setup({ handler: server({ generate: () => reply("<html>") }) });
-    expect(await t.service.getTitle(ID)).toEqual({
-      kind: "off",
-      reason: "backoff",
-      retryAt: t.clock.sec + 300,
+    expect(await t.service.getTitle(ID)).toEqual({ kind: "none", retryAt: t.clock.sec + 300 });
+    expect(await t.service.status()).toMatchObject({
+      state: "ok",
+      generatePausedUntil: t.clock.sec + 300,
     });
   });
 });
@@ -287,12 +304,51 @@ describe("retitle:get - the gate", () => {
     ["a 429", 429],
     ["a 503", 503],
     ["a 500", 500],
-  ])("%s with Retry-After stops every request until then", async (_name, status) => {
+  ])("%s to a generate pauses new titles only, until then", async (_name, status) => {
+    const stored = vid(2);
+    const storedKey = await keyOf(stored);
+    const storedPrefix = await prefixOf(stored);
     const t = setup({
-      handler: (call) =>
-        call.method === "GET"
-          ? reply(EMPTY_BUCKET)
-          : reply({ error: "x" }, status, { "Retry-After": "120" }),
+      handler: (call) => {
+        if (call.method === "POST") return reply({ error: "x" }, status, { "Retry-After": "120" });
+        return call.url.endsWith(`/${storedPrefix}`)
+          ? reply({ v: 1, entries: { [storedKey]: { title: "Stored" } } })
+          : reply(EMPTY_BUCKET);
+      },
+    });
+    const start = t.clock.sec;
+    expect(await t.service.getTitle(ID)).toEqual({ kind: "none", retryAt: start + 120 });
+    expect(posts(t.calls)).toHaveLength(1);
+    // A title the server already holds is still looked up and shown.
+    expect(await t.service.getTitle(stored)).toEqual({ kind: "title", title: "Stored" });
+    // Another video with no entry is looked up, and no generate goes out for it.
+    const looked = gets(t.calls).length;
+    expect(await t.service.getTitle(vid(3))).toEqual({ kind: "none", retryAt: start + 120 });
+    expect(gets(t.calls)).toHaveLength(looked + 1);
+    expect(posts(t.calls)).toHaveLength(1);
+    // The reason stays on show although look ups succeed.
+    expect(await t.service.status()).toMatchObject({
+      state: "ok",
+      generatePausedUntil: start + 120,
+      lastError: expect.any(String) as string,
+    });
+    // Once the time has passed, new titles are asked for again.
+    t.clock.advance(121);
+    t.handler.current = server({});
+    expect(await t.service.getTitle(vid(3))).toMatchObject({ kind: "title" });
+    const after = await t.service.status();
+    expect(after.state).toBe("ok");
+    expect(after.generatePausedUntil).toBeUndefined();
+    expect(after.lastError).toBeUndefined();
+  });
+
+  it.each([
+    ["a 429", 429],
+    ["a 503", 503],
+    ["a 500", 500],
+  ])("%s to a look up stops every request until then", async (_name, status) => {
+    const t = setup({
+      handler: () => reply({ error: "x" }, status, { "Retry-After": "120" }),
     });
     const start = t.clock.sec;
     expect(await t.service.getTitle(ID)).toEqual({
@@ -371,9 +427,15 @@ describe("retitle:get - the gate", () => {
         call.method === "GET" ? reply(EMPTY_BUCKET) : new Promise<Response>(() => undefined),
       limits: { generateTimeoutMs: 20 },
     });
-    expect(await slowGenerate.service.getTitle(ID)).toMatchObject({
-      kind: "off",
-      reason: "backoff",
+    // A generate that is slow pauses new titles; look ups are not held back.
+    expect(await slowGenerate.service.getTitle(ID)).toEqual({
+      kind: "none",
+      retryAt: slowGenerate.clock.sec + 300,
+    });
+    expect(await slowGenerate.service.status()).toMatchObject({
+      state: "ok",
+      generatePausedUntil: slowGenerate.clock.sec + 300,
+      lastError: "The server did not answer in time.",
     });
   });
 
@@ -631,7 +693,7 @@ describe("retitle:get - sharing and limits", () => {
     expect(gets(t.calls)).toHaveLength(2);
   });
 
-  it("answers queued work from the gate, without a request, once a request has tripped it", async () => {
+  it("answers a queued generate from the pause, without a request, once one has tripped it", async () => {
     const first = deferred<Response>();
     const t = setup({
       handler: (call) => (call.method === "GET" ? reply(EMPTY_BUCKET) : first.promise),
@@ -641,8 +703,38 @@ describe("retitle:get - sharing and limits", () => {
     const b = t.service.getTitle(vid(2));
     await settle();
     first.resolve(reply({ error: "x" }, 429, { "Retry-After": "60" }));
-    expect(await a).toMatchObject({ kind: "off", reason: "backoff" });
-    expect(await b).toEqual({ kind: "off", reason: "backoff", retryAt: t.clock.sec + 60 });
+    expect(await a).toEqual({ kind: "none", retryAt: t.clock.sec + 60 });
+    expect(await b).toEqual({ kind: "none", retryAt: t.clock.sec + 60 });
+    expect(posts(t.calls)).toHaveLength(1);
+  });
+
+  it("answers a queued generate from the gate, without a request, once a look up has tripped it", async () => {
+    const first = deferred<Response>();
+    const failing = await prefixOf(vid(3));
+    const t = setup({
+      handler: (call) => {
+        if (call.method === "POST") return first.promise;
+        return call.url.endsWith(`/${failing}`)
+          ? reply({ error: "x" }, 429, { "Retry-After": "60" })
+          : reply(EMPTY_BUCKET);
+      },
+      limits: { generateInFlight: 1 },
+    });
+    const a = t.service.getTitle(vid(1));
+    const b = t.service.getTitle(vid(2));
+    // Both looked up, the first generating, the second waiting behind it.
+    await vi.waitFor(() => {
+      expect(gets(t.calls)).toHaveLength(2);
+      expect(posts(t.calls)).toHaveLength(1);
+    });
+    await settle();
+    const stopped = { kind: "off", reason: "backoff", retryAt: t.clock.sec + 60 };
+    expect(await t.service.getTitle(vid(3))).toEqual(stopped);
+    first.resolve(reply({ status: "ok", title: "Generated" }));
+    // Whichever of the two was generating finishes; the one waiting is answered by the gate.
+    const answers = await Promise.all([a, b]);
+    expect(answers).toContainEqual({ kind: "title", title: "Generated" });
+    expect(answers).toContainEqual(stopped);
     expect(posts(t.calls)).toHaveLength(1);
   });
 });
@@ -676,12 +768,20 @@ describe("retitle:get - cache", () => {
     expect(t.calls.length).toBeGreaterThan(before);
   });
 
-  it("serves no cached answer while requests are held back, as the task says", async () => {
+  it("still serves what it holds while requests are held back, but not after a 401", async () => {
     const t = setup({ handler: server({}) });
     await t.service.getTitle(ID);
     t.handler.current = () => reply({ error: "x" }, 429, { "Retry-After": "60" });
-    await t.service.getTitle(vid(2));
-    expect(await t.service.getTitle(ID)).toMatchObject({ kind: "off", reason: "backoff" });
+    expect(await t.service.getTitle(vid(2))).toMatchObject({ kind: "off", reason: "backoff" });
+    const requests = t.calls.length;
+    expect(await t.service.getTitle(ID)).toEqual({ kind: "title", title: "Generated" });
+    expect(t.calls).toHaveLength(requests);
+
+    // A refused token is different: nothing is shown on the strength of an old answer.
+    t.clock.advance(61);
+    t.handler.current = () => reply({ error: "unauthorized" }, 401);
+    expect(await t.service.getTitle(vid(3))).toEqual({ kind: "off", reason: "unauthorized" });
+    expect(await t.service.getTitle(ID)).toEqual({ kind: "off", reason: "unauthorized" });
   });
 });
 
@@ -716,6 +816,24 @@ describe("a restarted worker", () => {
     expect(await refused.restart().getTitle(vid(2))).toEqual({
       kind: "off",
       reason: "unauthorized",
+    });
+
+    const paused = setup({
+      handler: (call) =>
+        call.method === "GET"
+          ? reply(EMPTY_BUCKET)
+          : reply({ error: "paused" }, 503, { "Retry-After": "600" }),
+    });
+    await paused.service.getTitle(ID);
+    expect(await paused.restart().getTitle(vid(2))).toEqual({
+      kind: "none",
+      retryAt: paused.clock.sec + 600,
+    });
+    expect(posts(paused.calls)).toHaveLength(1);
+    expect(await paused.restart().status()).toMatchObject({
+      state: "ok",
+      generatePausedUntil: paused.clock.sec + 600,
+      lastError: "The server is paused or busy.",
     });
 
     const waiting = setup({
@@ -759,6 +877,7 @@ describe("a restarted worker", () => {
       v: 1,
       fp: "x",
       backoffUntil: 5,
+      generateUntil: "soon",
       unauthorized: true,
       lastError: "e".repeat(500),
     });

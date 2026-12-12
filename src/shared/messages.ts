@@ -13,8 +13,10 @@ export type TitleAnswer =
   | { kind: "pending"; retryAt: number }
   /**
    * The extension is not answering right now: switched off, no server set, the server
-   * refused the token, or requests are held back after an error. `retryAt` is set for
-   * `backoff`. The page keeps the titles YouTube sent.
+   * refused the token, or requests are held back after an error. `disabled`,
+   * `not_configured` and `unauthorized` hold for every video until the settings change.
+   * `backoff` is about this one video (the worker would need the network for it) and
+   * carries `retryAt`: other videos may still be answered from what the worker holds.
    */
   | { kind: "off"; reason: OffReason; retryAt?: number };
 
@@ -35,6 +37,11 @@ export interface StatusAnswer {
   state: "ok" | OffReason;
   /** Set while `state` is `backoff`. */
   backoffUntil?: number;
+  /**
+   * Set while the server is not writing new titles (it is over a limit, or paused): titles
+   * it already holds are still looked up and shown. `state` stays `ok`.
+   */
+  generatePausedUntil?: number;
   /** The last failure, in plain words, for the options page. Never holds a video id or the token. */
   lastError?: string;
   /** Answers kept on this computer: videos with a title, and videos known to have none. */

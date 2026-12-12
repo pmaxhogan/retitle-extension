@@ -60,7 +60,10 @@ export interface Service {
 interface GateState {
   /** Hash of server address and token these answers belong to. Never the token itself. */
   fp: string;
+  /** No request at all goes out before this time. */
   backoffUntil: number;
+  /** No new title is asked for before this time. Look ups go on. */
+  generateUntil: number;
   unauthorized: boolean;
   lastError: string | null;
 }
@@ -76,7 +79,11 @@ type LookupOutcome =
   { ok: true; entries: Map<string, LookupEntry> } | { ok: false; answer: TitleAnswer };
 
 function freshGate(fp: string): GateState {
-  return { fp, backoffUntil: 0, unauthorized: false, lastError: null };
+  return { fp, backoffUntil: 0, generateUntil: 0, unauthorized: false, lastError: null };
+}
+
+function storedTime(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 function parseGate(raw: unknown): GateState {
@@ -85,10 +92,8 @@ function parseGate(raw: unknown): GateState {
   if (gate.v !== 1 || typeof gate.fp !== "string") return freshGate("");
   return {
     fp: gate.fp,
-    backoffUntil:
-      typeof gate.backoffUntil === "number" && Number.isFinite(gate.backoffUntil)
-        ? gate.backoffUntil
-        : 0,
+    backoffUntil: storedTime(gate.backoffUntil),
+    generateUntil: storedTime(gate.generateUntil),
     unauthorized: gate.unauthorized === true,
     lastError: typeof gate.lastError === "string" ? gate.lastError.slice(0, 200) : null,
   };
@@ -141,6 +146,9 @@ class RetitleService implements Service {
       if (this.gate.unauthorized) return { state: "unauthorized", ...base };
       if (this.gate.backoffUntil > now) {
         return { state: "backoff", backoffUntil: this.gate.backoffUntil, ...base };
+      }
+      if (this.gate.generateUntil > now) {
+        return { state: "ok", generatePausedUntil: this.gate.generateUntil, ...base };
       }
       return { state: "ok", ...base };
     } catch {
@@ -314,6 +322,13 @@ class RetitleService implements Service {
     return null;
   }
 
+  /** While the server writes no new titles, a video it holds none for has none. */
+  private generatePaused(now: number): TitleAnswer | null {
+    return this.gate.generateUntil > now
+      ? { kind: "none", retryAt: this.gate.generateUntil }
+      : null;
+  }
+
   private shortPending(now: number): TitleAnswer {
     return { kind: "pending", retryAt: now + this.limits.droppedRetry };
   }
@@ -342,10 +357,12 @@ class RetitleService implements Service {
     if (!isConfigured(ctx.settings)) return this.off("not_configured");
     const hash = await hashVideoId(videoId);
     const now = this.sec();
-    const blocked = this.blocked(now);
-    if (blocked !== null) return blocked;
+    if (this.gate.unauthorized) return this.off("unauthorized");
+    // What is already held is shown whatever the network does; only new requests wait.
     const hit = this.cached(hash.entryKey, now);
     if (hit !== null) return hit;
+    const blocked = this.blocked(now);
+    if (blocked !== null) return blocked;
 
     const shared = this.videos.get(videoId);
     if (shared !== undefined) return shared;
@@ -376,6 +393,8 @@ class RetitleService implements Service {
         };
       }
     }
+    const paused = this.generatePaused(this.sec());
+    if (paused !== null) return paused;
     if (ctx.gen === this.gen) this.cache.clearPending(key);
     return this.generateTitle(ctx, videoId, prefix, key);
   }
@@ -399,7 +418,7 @@ class RetitleService implements Service {
     const stale = this.staleOrBlocked(ctx);
     if (stale !== null) return { ok: false, answer: stale };
     const result = await lookup(this.deps.fetch, ctx.server, prefix, this.deps.now(), this.limits);
-    if (!result.ok) return { ok: false, answer: this.applyFail(ctx, result.fail) };
+    if (!result.ok) return { ok: false, answer: this.applyFail(ctx, result.fail, "lookup") };
     this.noteSuccess(ctx);
     if (ctx.gen === this.gen) {
       const now = this.sec();
@@ -432,7 +451,7 @@ class RetitleService implements Service {
     prefix: string,
     key: string,
   ): Promise<TitleAnswer> {
-    const stale = this.staleOrBlocked(ctx);
+    const stale = this.staleOrBlocked(ctx) ?? this.generatePaused(this.sec());
     if (stale !== null) return stale;
     const result = await generate(
       this.deps.fetch,
@@ -441,7 +460,7 @@ class RetitleService implements Service {
       this.deps.now(),
       this.limits,
     );
-    if (!result.ok) return this.applyFail(ctx, result.fail);
+    if (!result.ok) return this.applyFail(ctx, result.fail, "generate");
     this.noteSuccess(ctx);
     const now = this.sec();
     const current = ctx.gen === this.gen;
@@ -489,13 +508,19 @@ class RetitleService implements Service {
   }
 
   private noteSuccess(ctx: Ctx): void {
-    if (ctx.gen === this.gen && this.gate.lastError !== null) {
-      this.gate.lastError = null;
-      this.markDirty();
-    }
+    if (ctx.gen !== this.gen || this.gate.lastError === null) return;
+    // While new titles are paused the reason stays on show, though look ups succeed.
+    if (this.gate.generateUntil > this.sec()) return;
+    this.gate.lastError = null;
+    this.markDirty();
   }
 
-  private applyFail(ctx: Ctx, fail: Fail): TitleAnswer {
+  /**
+   * A failed look up stops every request: nothing works without it. A failed generate
+   * (the server is over a limit, paused, slow) stops only new titles, because the look up
+   * just before it worked and the titles the server already holds are still worth showing.
+   */
+  private applyFail(ctx: Ctx, fail: Fail, during: "lookup" | "generate"): TitleAnswer {
     const now = this.sec();
     if (ctx.gen !== this.gen) return { kind: "pending", retryAt: now + this.limits.pendingMin };
     switch (fail.kind) {
@@ -506,10 +531,17 @@ class RetitleService implements Service {
         return this.off("unauthorized");
       case "backoff": {
         const until = now + clamp(fail.retryAfter, 1, this.limits.maxBackoff);
-        this.gate.backoffUntil = Math.max(this.gate.backoffUntil, until);
         this.gate.lastError = fail.error;
+        if (during === "generate") {
+          this.gate.generateUntil = Math.max(this.gate.generateUntil, until);
+        } else {
+          this.gate.backoffUntil = Math.max(this.gate.backoffUntil, until);
+        }
+        // Last: marking starts the write, which takes the gate as it is at that moment.
         this.markDirty();
-        return this.off("backoff", this.gate.backoffUntil);
+        return during === "generate"
+          ? { kind: "none", retryAt: this.gate.generateUntil }
+          : this.off("backoff", this.gate.backoffUntil);
       }
       case "refused":
         this.gate.lastError = fail.error;

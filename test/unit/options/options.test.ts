@@ -114,6 +114,10 @@ describe("status states", () => {
     [{ state: "unauthorized" }, "refused the token"],
     [{ state: "backoff", backoffUntil: 1700000000 }, "Paused until T1700000000 after an error."],
     [{ state: "backoff" }, "Paused after an error."],
+    [
+      { state: "ok", generatePausedUntil: 1700000000 },
+      "the server is not writing new titles until T1700000000. Titles it already has still show.",
+    ],
   ];
   for (const [over, expected] of cases) {
     it(`describes ${over.state}${over.backoffUntil ? " with a time" : ""}`, async () => {

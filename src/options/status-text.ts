@@ -14,6 +14,14 @@ export function describeStatus(
 ): StatusText {
   switch (status.state) {
     case "ok":
+      if (status.generatePausedUntil !== undefined) {
+        return {
+          text:
+            `Working, but the server is not writing new titles until ` +
+            `${formatTime(status.generatePausedUntil)}. Titles it already has still show.`,
+          tone: "warn",
+        };
+      }
       return { text: "Working.", tone: "good" };
     case "disabled":
       return { text: "Switched off. Every title is the one YouTube sent.", tone: "off" };
