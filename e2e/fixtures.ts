@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { test as base, chromium, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, chromium, expect, type BrowserContext, type Page } from "@playwright/test";
 
+import { SETTINGS_KEY } from "../src/shared/settings.ts";
 import { startMockServer, type MockServer } from "./mock-server.ts";
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -38,16 +39,18 @@ export const test = base.extend<{ harness: Harness }>({
     const strays: string[] = [];
     await context.route("**/*", async (route) => {
       const url = new URL(route.request().url());
-      if (url.origin === server.origin) return route.continue();
+      // The extension's own pages and the mock server are the only real places.
+      if (url.protocol === "chrome-extension:" || url.origin === server.origin) {
+        return route.continue();
+      }
       if (url.origin === "https://www.youtube.com") {
+        // A path no test serves (the favicon, say) is simply not there. Nothing is fetched.
         const html = pages.get(url.pathname + url.search);
-        if (html !== undefined) {
-          return route.fulfill({
-            status: 200,
-            contentType: "text/html; charset=utf-8",
-            body: html,
-          });
-        }
+        return route.fulfill(
+          html === undefined
+            ? { status: 404, contentType: "text/plain", body: "not served" }
+            : { status: 200, contentType: "text/html; charset=utf-8", body: html },
+        );
       }
       strays.push(url.href);
       return route.abort();
@@ -66,11 +69,21 @@ export const test = base.extend<{ harness: Harness }>({
       configure: async (options = {}) => {
         const page = await context.newPage();
         await page.goto(`chrome-extension://${extensionId}/options.html`);
+        const token = options.token ?? server.token;
         await page.getByLabel(/server address/i).fill(server.origin);
-        await page.getByLabel(/^token/i).fill(options.token ?? server.token);
+        await page.getByLabel(/^token/i).fill(token);
+        await page.getByRole("button", { name: /^save$/i }).click();
         if (options.markAiTitles) await page.getByLabel(/mark ai titles/i).check();
-        await page.getByRole("button", { name: /^save/i }).click();
-        await page.getByText(/saved/i).first().waitFor();
+        // Wait for what was stored, not for a message on the page: the page is closed next.
+        await expect
+          .poll(() =>
+            page.evaluate(async (key) => (await chrome.storage.local.get(key))[key], SETTINGS_KEY),
+          )
+          .toMatchObject({
+            serverUrl: server.origin,
+            token,
+            markAiTitles: options.markAiTitles === true,
+          });
         await page.close();
       },
       open: async (pathAndQuery) => {
@@ -88,4 +101,4 @@ export const test = base.extend<{ harness: Harness }>({
   },
 });
 
-export const expect = test.expect;
+export { expect };

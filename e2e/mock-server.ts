@@ -24,6 +24,8 @@ export interface Seen {
   generates: string[];
   /** Requests that came without the expected token. */
   refused: number;
+  /** Requests answered with the status given to `failWith`. */
+  failed: number;
 }
 
 export interface MockServer {
@@ -32,8 +34,11 @@ export interface MockServer {
   token: string;
   hold(videoId: string, held: Held): void;
   seen: Seen;
-  /** Answer every request with this status (and `Retry-After: 120`) until set back to null. */
-  failWith(status: number | null): void;
+  /**
+   * Answer with this status (and `Retry-After: 120`) until set back to null: every request,
+   * or with `"generate"` only the requests that ask for a new title.
+   */
+  failWith(status: number | null, only?: "generate"): void;
   close(): Promise<void>;
 }
 
@@ -68,8 +73,8 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 
 export async function startMockServer(token = "e2e-token"): Promise<MockServer> {
   const held = new Map<string, Held>();
-  const seen: Seen = { lookups: [], generates: [], refused: 0 };
-  let failing: number | null = null;
+  const seen: Seen = { lookups: [], generates: [], refused: 0, failed: 0 };
+  let failing: { status: number; only: "generate" | undefined } | null = null;
   const later = (): number => Math.floor(Date.now() / 1000) + 3600;
 
   const server: Server = createServer((req, res) => {
@@ -94,14 +99,13 @@ export async function startMockServer(token = "e2e-token"): Promise<MockServer> 
         send(res, 401, { error: "unauthorized" });
         return;
       }
-      if (failing !== null) {
+      if (failing !== null && (failing.only === undefined || req.method === "POST")) {
+        seen.failed++;
         send(
           res,
-          failing,
-          { error: failing === 429 ? "rate_limited" : "paused" },
-          {
-            "retry-after": "120",
-          },
+          failing.status,
+          { error: failing.status === 429 ? "rate_limited" : "paused" },
+          { "retry-after": "120" },
         );
         return;
       }
@@ -159,8 +163,8 @@ export async function startMockServer(token = "e2e-token"): Promise<MockServer> 
     token,
     hold: (videoId, value) => void held.set(videoId, value),
     seen,
-    failWith: (status) => {
-      failing = status;
+    failWith: (status, only) => {
+      failing = status === null ? null : { status, only };
     },
     close: () =>
       new Promise<void>((resolve, reject) => {
