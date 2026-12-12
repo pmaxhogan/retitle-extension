@@ -15,7 +15,7 @@ It is not affiliated with YouTube, Google or DeArrow.
 
 ## Install
 
-- From the Chrome Web Store: TODO-STORE-URL
+- From the Chrome Web Store: not listed there yet.
 - From a build ("Load unpacked"):
   1. `npm ci`
   2. `npm run build`
@@ -53,7 +53,8 @@ author, to DeArrow or to anyone else. Read [PRIVACY.md](PRIVACY.md) for the whol
 - **Show retitled titles:** the master switch. Also in the toolbar popup.
 - **Server address and token:** where titles come from. Test before you save, if you like.
 - **Mark AI titles:** a small mark in front of titles a model wrote.
-- **Status:** working, switched off, no server set, token refused, or paused until a time after an error.
+- **Status:** working, switched off, no server set, token refused, paused until a time after an error, or
+  working while the server writes no new titles for a while (titles it already has still show).
   Shows the last error and how many answers are cached. "Forget cached titles" clears the cache.
 
 ## Limits

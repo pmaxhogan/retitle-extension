@@ -23,7 +23,9 @@ extension, whose community titles it leaves alone.
 - `src/content/` - the content script on `www.youtube.com`: finds titles, asks the worker, shows the answer.
 - `src/options/`, `src/popup/` - the settings page and the toolbar popup.
 - `test/unit/` - vitest; a test that needs a page starts with `// @vitest-environment jsdom`. `test/fixtures/` - saved page structures with made-up content.
-- `e2e/` - Playwright tests of the built extension.
+- `e2e/` - Playwright tests of the built extension: `fixtures.ts` is the harness (it loads `dist/`, answers
+  `www.youtube.com` from pages built by `pages.ts`, lets only the mock server and the extension's own pages
+  through, and fails a test that reaches anywhere else), `mock-server.ts` the retitle server stand-in.
 - `docs/` - how the pieces behave (`dearrow.md`: what the DeArrow extension does to a page and how this one fits around it).
 - `store/` - the Chrome Web Store listing text and pictures; `PRIVACY.md` is the privacy policy the listing links to.
 
@@ -31,8 +33,10 @@ extension, whose community titles it leaves alone.
 
 - The retitle client protocol is the contract (`docs/protocol.md` in `pmaxhogan/retitle`): look ups send a
   4-character hash prefix, only a generate request carries a video id; at most 2 generate requests in flight;
-  on `401` stop until the settings change; on `429`, `503`, a timeout or a network error stop every request for
-  the `Retry-After` time (5 minutes when absent). Never send a generated title to DeArrow.
+  on `401` stop until the settings change; a look up that fails with `429`, `503`, a timeout or a network error
+  stops every request for the `Retry-After` time (5 minutes when absent); a generate request that fails that way
+  pauses only new titles (the server is over its limit for the day): look ups go on and stored titles still
+  show. Never send a generated title to DeArrow.
 - The extension never calls DeArrow's API: its terms cover every client except browser extensions. The server
   checks for a community title itself and answers `none`; the DeArrow extension, when installed, shows it.
 - A failure must never change what the user sees: when anything goes wrong the title YouTube sent stays.
