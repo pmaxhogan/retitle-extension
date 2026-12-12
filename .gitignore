@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.zip
+*.pem
+.env
+.env.*
+.claude/settings.local.json

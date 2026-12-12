@@ -1,0 +1,7 @@
+package-lock.json
+coverage/
+dist/
+test-results/
+playwright-report/
+test/fixtures/
+.claude/
