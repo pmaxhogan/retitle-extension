@@ -159,6 +159,21 @@ describe("test button", () => {
     expect(el<HTMLButtonElement>("test").disabled).toBe(false);
   });
 
+  it("brings what it says into view, right under the buttons", async () => {
+    const h = harness();
+    await start(h);
+    const message = el("message");
+    const scrolled = vi.fn();
+    message.scrollIntoView = scrolled;
+    await runTest();
+    // "Testing..." and then the result: each one is brought into view.
+    expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
+    expect(text("message")).toContain("Works");
+    // In the form, after the row of buttons: not below the long box next to the form.
+    const buttons = el("save").parentElement;
+    expect(buttons?.nextElementSibling).toBe(message);
+  });
+
   it("reports success without a prompt version", async () => {
     const h = harness();
     h.answers.test = { ok: true, promptVersion: null };

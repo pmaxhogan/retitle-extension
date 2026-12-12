@@ -72,6 +72,11 @@ export async function initOptions(doc: Document, deps: OptionsDeps): Promise<voi
   function say(text: string, tone: Tone): void {
     message.textContent = text;
     message.dataset.tone = tone;
+    // What a button said must be in view, also in a short window. Only when there is
+    // something to read; "nearest" does nothing when it already shows.
+    if (text !== "" && typeof message.scrollIntoView === "function") {
+      message.scrollIntoView({ block: "nearest" });
+    }
   }
 
   async function refreshStatus(): Promise<void> {

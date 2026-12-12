@@ -221,6 +221,24 @@ test("a server that has stopped writing new titles still gives the ones it has",
   );
 });
 
+test("the options page says what Test found, where it can be seen", async ({ harness }) => {
+  const options = await harness.openOwn("options");
+  await options.setViewportSize({ width: 1280, height: 800 });
+  await options.getByLabel(/server address/i).fill(harness.server.origin);
+  await options.getByLabel(/^token/i).fill(harness.server.token);
+  await options.getByRole("button", { name: /^test$/i }).click();
+
+  const message = options.locator("#message");
+  await expect(message).toHaveText(/^Works\. The server answered as a retitle server\./);
+  // Under the buttons, not below the fold of an ordinary window.
+  await expect(message).toBeInViewport({ ratio: 1 });
+
+  await options.getByLabel(/^token/i).fill("wrong-token");
+  await options.getByRole("button", { name: /^test$/i }).click();
+  await expect(message).toHaveText(/token/i);
+  await expect(message).not.toHaveText(/^Works/);
+});
+
 test("the mark in front of an AI title is a setting", async ({ harness }) => {
   const { server } = harness;
   server.hold(STORED.id, { kind: "title", title: "Ten facts about deep sea fish" });
