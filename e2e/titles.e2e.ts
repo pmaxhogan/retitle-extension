@@ -230,8 +230,9 @@ test("the options page says what Test found, where it can be seen", async ({ har
 
   const message = options.locator("#message");
   await expect(message).toHaveText(/^Works\. The server answered as a retitle server\./);
-  // Under the buttons, not below the fold of an ordinary window.
-  await expect(message).toBeInViewport({ ratio: 1 });
+  // Under the buttons, not below the fold of an ordinary window. Not a ratio of 1: a
+  // browser may put the block a fraction of a pixel past the edge.
+  await expect(message).toBeInViewport({ ratio: 0.9 });
 
   await options.getByLabel(/^token/i).fill("wrong-token");
   await options.getByRole("button", { name: /^test$/i }).click();
