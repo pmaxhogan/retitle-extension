@@ -2,11 +2,147 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>Retitle options</title>
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
-    <main id="app"></main>
+    <main id="app">
+      <h1>Retitle</h1>
+      <p class="lead">
+        Shows plain AI-written titles on YouTube for videos that have no DeArrow community title. It
+        changes titles only, never thumbnails. Titles come from a retitle server that you choose.
+      </p>
+
+      <section id="empty-state" class="notice" hidden>
+        <h2>No server is set</h2>
+        <p>
+          Nothing happens on YouTube until you enter a server address below. Retitle has no default
+          server. Run your own from the
+          <a href="https://github.com/pmaxhogan/retitle" target="_blank" rel="noopener noreferrer"
+            >retitle project</a
+          >, or ask whoever runs one for an address and a token.
+        </p>
+      </section>
+
+      <section aria-labelledby="status-heading">
+        <h2 id="status-heading">Status</h2>
+        <p id="status-line" class="status" aria-live="polite">Checking...</p>
+        <p id="status-error" class="detail" aria-live="polite"></p>
+        <p id="status-cache" class="detail" aria-live="polite"></p>
+        <button type="button" id="forget" class="secondary">Forget cached titles</button>
+      </section>
+
+      <section aria-labelledby="settings-heading">
+        <h2 id="settings-heading">Settings</h2>
+
+        <label class="switch">
+          <input type="checkbox" id="enabled" role="switch" />
+          <span>Show retitled titles</span>
+        </label>
+
+        <div class="columns">
+          <form id="server-form" class="fields" autocomplete="off" novalidate>
+            <div class="field">
+              <label for="server-url">Server address</label>
+              <input
+                type="text"
+                id="server-url"
+                inputmode="url"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="https://retitle.example.org"
+              />
+              <p class="hint">https only. http works for localhost.</p>
+            </div>
+
+            <div class="field">
+              <label for="token">Token</label>
+              <div class="row">
+                <input
+                  type="password"
+                  id="token"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                />
+                <button
+                  type="button"
+                  id="toggle-token"
+                  class="secondary"
+                  aria-pressed="false"
+                  aria-controls="token"
+                >
+                  Show
+                </button>
+              </div>
+              <p class="hint">Given to you by whoever runs the server. May be empty.</p>
+            </div>
+
+            <div class="row">
+              <button type="button" id="test" class="secondary">Test</button>
+              <button type="button" id="save">Save</button>
+            </div>
+          </form>
+
+          <aside class="sends" aria-labelledby="sends-heading">
+            <h3 id="sends-heading">What this sends</h3>
+            <ul>
+              <li>
+                Requests go only to the server address you enter. Nothing goes to the extension's
+                author, to DeArrow or to anyone else. No analytics.
+              </li>
+              <li>
+                To find a title it sends a 4-character prefix of a hash of the video id. The server
+                answers with every title in that bucket, so the look up does not say which video.
+              </li>
+              <li>
+                When the server has no title yet for a video shown on a page, the extension asks it
+                to make one. That request carries the video id.
+              </li>
+              <li>Every request carries your token.</li>
+              <li>
+                The server's operator can also see ordinary request data: your IP address, your
+                browser's user agent and the time.
+              </li>
+              <li>
+                Videos are asked about when their title is on screen on a YouTube page, not only
+                when you watch them. Shorts are never asked about.
+              </li>
+              <li>
+                Stored on this computer: these settings, including the token, in the browser's
+                extension storage. Cached answers stay in memory and are gone when the browser
+                closes.
+              </li>
+            </ul>
+          </aside>
+        </div>
+
+        <p id="message" class="message" aria-live="polite"></p>
+
+        <label class="switch">
+          <input type="checkbox" id="mark-ai" role="switch" />
+          <span>Mark AI titles (a small mark in front of titles a model wrote)</span>
+        </label>
+      </section>
+
+      <footer>
+        <a
+          href="https://github.com/pmaxhogan/retitle-extension/blob/main/PRIVACY.md"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Privacy policy</a
+        >
+        <a
+          href="https://github.com/pmaxhogan/retitle-extension"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Source code</a
+        >
+      </footer>
+    </main>
     <script src="options.js"></script>
   </body>
 </html>

@@ -2,11 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
     <title>Retitle</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <main id="app"></main>
+    <main id="app">
+      <h1>Retitle</h1>
+      <label class="switch">
+        <input type="checkbox" id="enabled" role="switch" />
+        <span>Show retitled titles</span>
+      </label>
+      <p id="status-line" class="status" aria-live="polite">Checking...</p>
+      <button type="button" id="open-options">Options</button>
+    </main>
     <script src="popup.js"></script>
   </body>
 </html>
