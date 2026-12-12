@@ -89,6 +89,8 @@ interface Shown {
 
 interface Tracked {
   el: Element;
+  /** What the visibility observer watches: the card, or its first child when it has no box. */
+  box: Element;
   watch: boolean;
   visible: boolean;
   /** The video the title belonged to when last read, and since when (ms). */
@@ -105,6 +107,18 @@ function sameSlot(a: TitleSlot, b: TitleSlot): boolean {
 
 function isOurs(node: Node): boolean {
   return node.nodeType === 1 && (node as Element).classList.contains(OWN_CLASS);
+}
+
+/**
+ * An element with a box for IntersectionObserver to watch: a card host styled
+ * `display: contents` has none, so its first child stands in. Read once per card.
+ */
+function boxOf(card: Element): Element {
+  const view = card.ownerDocument.defaultView;
+  if (view && card.firstElementChild && view.getComputedStyle(card).display === "contents") {
+    return card.firstElementChild;
+  }
+  return card;
 }
 
 function hasElement(nodes: NodeList): boolean {
@@ -124,6 +138,8 @@ export class Controller {
   private readonly tracked = new Map<Element, Tracked>();
   /** Our elements on the page, and the title each one stands in for. */
   private readonly shownBy = new WeakMap<Element, Tracked>();
+  /** Card by the element the visibility observer watches for it. */
+  private readonly cardOfBox = new Map<Element, Element>();
   private observer: MutationObserver | null = null;
   private visibility: Visibility | null = null;
   private batchTimer: unknown = null;
@@ -222,6 +238,7 @@ export class Controller {
     for (const t of this.tracked.values()) this.removeShown(t);
     this.restoreTab();
     this.tracked.clear();
+    this.cardOfBox.clear();
     this.dirty.clear();
     this.memos.clear();
     this.hold = null;
@@ -312,8 +329,8 @@ export class Controller {
     this.flush();
   };
 
-  private onVisibility(el: Element, visible: boolean): void {
-    const t = this.tracked.get(el);
+  private onVisibility(target: Element, visible: boolean): void {
+    const t = this.tracked.get(this.cardOfBox.get(target) ?? target);
     if (!t || !this.running) return;
     t.visible = visible;
     if (visible) this.evaluate(t, this.deps.now());
@@ -345,21 +362,33 @@ export class Controller {
     for (const t of [...this.tracked.values()]) {
       if (t.el.isConnected) continue;
       this.removeShown(t);
-      this.visibility?.unobserve(t.el);
+      this.visibility?.unobserve(t.box);
+      this.cardOfBox.delete(t.box);
       this.tracked.delete(t.el);
     }
     for (const el of Array.from(doc.querySelectorAll(CARD_SELECTOR))) {
       if (this.tracked.has(el)) continue;
-      this.track(el, false);
-      this.visibility?.observe(el);
+      const t = this.track(el, false);
+      this.cardOfBox.set(t.box, el);
+      this.visibility?.observe(t.box);
     }
     const meta = findWatchMeta(doc);
     if (meta && !this.tracked.has(meta)) this.track(meta, true);
   }
 
-  private track(el: Element, watch: boolean): void {
-    this.tracked.set(el, { el, watch, visible: watch, seenId: null, firstSeen: 0, shown: null });
+  private track(el: Element, watch: boolean): Tracked {
+    const t: Tracked = {
+      el,
+      box: watch ? el : boxOf(el),
+      watch,
+      visible: watch,
+      seenId: null,
+      firstSeen: 0,
+      shown: null,
+    };
+    this.tracked.set(el, t);
     this.dirty.add(el);
+    return t;
   }
 
   // ---- deciding what a title shows ----

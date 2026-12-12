@@ -204,6 +204,29 @@ describe("cards without DeArrow", () => {
     expect(h.observed.has(card)).toBe(false);
   });
 
+  it("watches the first child of a card that has no box of its own", async () => {
+    loadFixture("home.html");
+    const style = document.createElement("style");
+    style.textContent = "yt-lockup-view-model { display: contents; }";
+    document.head.append(style);
+    const html = document.documentElement.innerHTML;
+    const h = harness("home.html", HOME);
+    document.documentElement.innerHTML = html;
+    h.ctrl.applySettings({ ...ON, enabled: false });
+    h.ctrl.applySettings(ON);
+    await h.settle();
+    const card = byCase("plain");
+    const box = card.firstElementChild!;
+    expect(h.observed.has(box)).toBe(true);
+    expect(h.observed.has(card)).toBe(false);
+    h.setVisible(box);
+    await h.settle();
+    expect(h.asked()).toEqual(["aaaaaaaaaa1"]);
+    card.remove();
+    await h.settle();
+    expect(h.observed.has(box)).toBe(false);
+  });
+
   it("finds cards added later", async () => {
     const h = harness("home.html", HOME);
     await h.settle();
