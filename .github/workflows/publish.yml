@@ -1,0 +1,103 @@
+name: publish
+
+# Uploads the extension to the Chrome Web Store and submits it for review.
+#   - on every push to main that changes what goes into the package
+#   - once a day, to pick up a change that was skipped because the store was still
+#     reviewing the upload before it (the store refuses a new one meanwhile)
+#   - by hand (workflow_dispatch; "force" uploads even when the package is unchanged)
+# scripts/publish-plan.ts decides: it skips cleanly when the CWS_* secrets are not set,
+# when the package is unchanged since the last release, or when a review is pending.
+# The version is <major>.<minor> of package.json plus this workflow's run number, so
+# every upload is higher than the last. A GitHub release marks what was submitted.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "assets/**"
+      - "manifest.json"
+      - "scripts/build.mjs"
+      - "scripts/publish-plan.ts"
+      - ".github/workflows/publish.yml"
+  schedule:
+    - cron: "17 14 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Upload even when the package is unchanged since the last release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# One upload at a time; a newer waiting run replaces an older waiting one.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Full history and tags: the plan compares the package with the last release tag.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
+
+      # The same gate as CI, then the built extension in a real browser. Nothing is
+      # uploaded unless both pass. The store credentials are not in scope here.
+      - run: npm run check
+
+      - name: End-to-end tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - name: Plan
+        id: plan
+        env:
+          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          PUBLISH_FORCE: ${{ inputs.force }}
+        run: node scripts/publish-plan.ts
+
+      - name: Build the package
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          EXT_VERSION: ${{ steps.plan.outputs.version }}
+        run: npm run zip
+
+      # No command: the tool uploads the package and submits it for review. The item
+      # keeps the visibility set in the developer dashboard.
+      - name: Upload and submit for review
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: npx chrome-webstore-upload --source "retitle-extension-${{ steps.plan.outputs.version }}.zip"
+
+      - name: Record the release
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "retitle-extension-$VERSION.zip" \
+            --target "$GITHUB_SHA" \
+            --title "v$VERSION" \
+            --notes "Submitted to the Chrome Web Store from $(git rev-parse --short HEAD)."
