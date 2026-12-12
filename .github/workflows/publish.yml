@@ -5,8 +5,9 @@ name: publish
 #   - once a day, to pick up a change that was skipped because the store was still
 #     reviewing the upload before it (the store refuses a new one meanwhile)
 #   - by hand (workflow_dispatch; "force" uploads even when the package is unchanged)
-# scripts/publish-plan.ts decides: it skips cleanly when the CWS_* secrets are not set,
-# when the package is unchanged since the last release, or when a review is pending.
+# scripts/publish-plan.ts decides: it skips cleanly when the item id below or a CWS_*
+# secret is not set, when the package is unchanged since the last release, or when a
+# review is pending.
 # The version is <major>.<minor> of package.json plus this workflow's run number, so
 # every upload is higher than the last. A GitHub release marks what was submitted.
 on:
@@ -30,6 +31,13 @@ on:
 
 permissions:
   contents: write
+
+env:
+  # The item's id in the Chrome Web Store: the 32 letters in its store address. Not a
+  # secret. Empty until the item exists, and every run skips until it is filled in: the
+  # store has no API to create an item, so the first version is uploaded by hand in the
+  # developer dashboard. The other four settings are the CWS_* repository secrets.
+  EXTENSION_ID: ""
 
 # One upload at a time; a newer waiting run replaces an older waiting one.
 concurrency:
@@ -65,7 +73,6 @@ jobs:
       - name: Plan
         id: plan
         env:
-          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
           PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
           CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
@@ -84,7 +91,6 @@ jobs:
       - name: Upload and submit for review
         if: steps.plan.outputs.publish == 'true'
         env:
-          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
           PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
           CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}

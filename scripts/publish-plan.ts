@@ -16,7 +16,13 @@ import { fileURLToPath } from "node:url";
 /** The files that end up in the package. A change anywhere else publishes nothing. */
 export const PACKAGE_PATHS = ["src", "assets", "manifest.json", "scripts/build.mjs"];
 
-const SECRETS = ["EXTENSION_ID", "PUBLISHER_ID", "CLIENT_ID", "CLIENT_SECRET", "REFRESH_TOKEN"];
+/**
+ * What a run needs. The item id is public (it is in the item's store address) and is
+ * written in publish.yml; the rest are repository secrets named CWS_<name>.
+ */
+const SETTINGS = ["EXTENSION_ID", "PUBLISHER_ID", "CLIENT_ID", "CLIENT_SECRET", "REFRESH_TOKEN"];
+const whereSet = (name: string): string =>
+  name === "EXTENSION_ID" ? "EXTENSION_ID in publish.yml" : `the secret CWS_${name}`;
 
 export type Reason = "ready" | "no_secrets" | "nothing_new" | "pending_review";
 
@@ -60,9 +66,9 @@ export async function planPublish(deps: Deps): Promise<Plan> {
     detail,
   });
 
-  const missing = SECRETS.filter((name) => !env[name]);
+  const missing = SETTINGS.filter((name) => !env[name]);
   if (missing.length > 0) {
-    return skip("no_secrets", `not set: ${missing.map((name) => `CWS_${name}`).join(", ")}`);
+    return skip("no_secrets", `not set: ${missing.map(whereSet).join(", ")}`);
   }
 
   if (env.PUBLISH_FORCE !== "true") {

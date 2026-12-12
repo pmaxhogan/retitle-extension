@@ -59,7 +59,10 @@ extension, whose community titles it leaves alone.
 - ASCII only (plain `-`, no em or en dashes, no smart quotes), LF endings, Prettier formatting, Conventional
   Commits, `git add` files by name, no attribution lines in commits.
 - Every push to main that changes the extension is published to the Chrome Web Store by `publish.yml`. Run
-  `npm run check` and `npm run e2e` first.
+  `npm run check` and `npm run e2e` first. The workflow needs the item id (`EXTENSION_ID` at the top of
+  `publish.yml`, public) and four repository secrets (`CWS_PUBLISHER_ID`, `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`,
+  `CWS_REFRESH_TOKEN`); with any of them missing it passes and uploads nothing. The listing text, the
+  privacy answers and the visibility live only in the developer dashboard (`store/listing.md` is the copy).
 
 <!-- stack:begin (managed by the stack plugin; edit via /stack:remember or by hand, keep the markers) -->
 

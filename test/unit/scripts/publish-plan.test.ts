@@ -75,9 +75,19 @@ describe("planPublish", () => {
       publish: false,
       reason: "no_secrets",
       version: "0.1.7",
-      detail: "not set: CWS_PUBLISHER_ID, CWS_REFRESH_TOKEN",
+      detail: "not set: the secret CWS_PUBLISHER_ID, the secret CWS_REFRESH_TOKEN",
     });
     expect(gitCalls).toEqual([]);
+    expect(fetchCalls).toEqual([]);
+  });
+
+  it("skips while the item id is not filled in yet, and says where it goes", async () => {
+    const { deps, fetchCalls } = scene({ env: { EXTENSION_ID: "" } });
+    await expect(planPublish(deps)).resolves.toMatchObject({
+      publish: false,
+      reason: "no_secrets",
+      detail: "not set: EXTENSION_ID in publish.yml",
+    });
     expect(fetchCalls).toEqual([]);
   });
 
