@@ -17,7 +17,7 @@ export interface VideoHash {
   prefix: string;
   /** The key of this video's entry in a retitle look up answer. */
   entryKey: string;
-  /** The whole hash: DeArrow keys its answer by video id, and checks need the full value. */
+  /** The whole hash, for checks that need the full value. */
   full: string;
 }
 

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Retitle - AI titles for YouTube",
   "short_name": "Retitle",
-  "description": "Plain, descriptive video titles: DeArrow community titles where they exist, AI titles from your retitle server for the rest.",
+  "description": "Plain, descriptive AI titles for YouTube videos, from your own retitle server. Works alone or next to DeArrow.",
   "version": "0.1.0",
   "minimum_chrome_version": "120",
   "icons": {

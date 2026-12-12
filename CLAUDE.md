@@ -2,10 +2,10 @@
 
 # retitle-extension
 
-A Chrome extension (Manifest V3) that shows plain, descriptive titles on desktop YouTube:
-DeArrow's community title where one exists, and for the rest an AI title from a retitle
-server (`pmaxhogan/retitle`). It replaces titles only, never thumbnails. It works alone
-and next to the DeArrow extension, whose titles it leaves alone.
+A Chrome extension (Manifest V3) that shows plain, descriptive titles on desktop YouTube: an
+AI title from a retitle server (`pmaxhogan/retitle`) for a video that has no DeArrow community
+title. It replaces titles only, never thumbnails. It works alone and next to the DeArrow
+extension, whose community titles it leaves alone.
 
 ## Commands
 
@@ -19,7 +19,7 @@ and next to the DeArrow extension, whose titles it leaves alone.
 
 - `manifest.json` - the source manifest; the build stamps the version into `dist/manifest.json`.
 - `src/shared/` - what every part uses: the message contract (`messages.ts`), settings, video id parsing, hashing.
-- `src/background/` - the service worker: asks DeArrow and the retitle server, caches answers, paces requests.
+- `src/background/` - the service worker: asks the retitle server, caches answers, paces requests.
 - `src/content/` - the content script on `www.youtube.com`: finds titles, asks the worker, shows the answer.
 - `src/options/`, `src/popup/` - the settings page and the toolbar popup.
 - `test/unit/` - vitest; a test that needs a page starts with `// @vitest-environment jsdom`. `test/fixtures/` - saved page structures with made-up content.
@@ -29,22 +29,26 @@ and next to the DeArrow extension, whose titles it leaves alone.
 
 ## Rules
 
-- The retitle client protocol is the contract (`docs/protocol.md` in `pmaxhogan/retitle`): ask DeArrow first and
-  ask the server only when DeArrow has no community title; look ups send a 4-character hash prefix, only a
-  generate request carries a video id; at most 2 generate requests in flight; on `401` stop until the settings
-  change; on `429`, `503`, a timeout or a network error stop every request for the `Retry-After` time (5 minutes
-  when absent). Never send a generated title to DeArrow.
+- The retitle client protocol is the contract (`docs/protocol.md` in `pmaxhogan/retitle`): look ups send a
+  4-character hash prefix, only a generate request carries a video id; at most 2 generate requests in flight;
+  on `401` stop until the settings change; on `429`, `503`, a timeout or a network error stop every request for
+  the `Retry-After` time (5 minutes when absent). Never send a generated title to DeArrow.
+- The extension never calls DeArrow's API: its terms cover every client except browser extensions. The server
+  checks for a community title itself and answers `none`; the DeArrow extension, when installed, shows it.
 - A failure must never change what the user sees: when anything goes wrong the title YouTube sent stays.
 - The extension is a `reader`. It never reads YouTube's player or caption endpoints and never supplies a transcript.
 - Shorts are never asked about: the server does not title them.
-- The only hosts the extension talks to are the retitle server the user set and DeArrow's API. No analytics, no
-  remote code, no other request. Never write a video id or the token to the console or anywhere else.
+- The only host the extension talks to is the retitle server the user set. No analytics, no remote code, no
+  other request. Never write a video id or the token to the console, to disk or anywhere else: answers are
+  cached in `chrome.storage.session` (memory), never in `chrome.storage.local`.
 - A title is text: put it on the page with `textContent`, never as HTML.
-- The DeArrow extension's own titles are never changed or hidden. What it does to a page, and how this
-  extension tells, is written down in `docs/dearrow.md`; describe its behaviour there, do not copy its code
-  (it is GPL, this repo is MIT).
-- Permissions stay at `storage` plus the YouTube content script. A new permission or host permission changes
-  the store review and the install prompt: do not add one without the owner agreeing.
+- A community title the DeArrow extension is showing is never changed, hidden or replaced, and nothing of
+  YouTube's or DeArrow's is written to: the extension adds its own `retitle-title` element and a stylesheet
+  hides what it stands in for. What DeArrow does to a page, how this extension tells, and the rules are in
+  `docs/dearrow.md`; describe DeArrow's behaviour there, do not copy its code (it is GPL, this repo is MIT).
+- Permissions stay at `storage` plus the YouTube content script. The server is reached by plain CORS requests
+  (it allows them on `/v1/*` and `/healthz`), so no host permission is needed. A new permission or host
+  permission changes the store review and the install prompt: do not add one without the owner agreeing.
 - This repo is public. No real token, no real server address (use `retitle.example.org`), nothing about anyone's
   devices or network, and no page content captured from a signed-in session: fixtures carry made-up titles,
   channels and video ids.

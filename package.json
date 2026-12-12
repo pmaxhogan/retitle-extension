@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Chrome extension: plain, descriptive titles on YouTube. DeArrow community titles where they exist, AI titles from a retitle server for the rest.",
+  "description": "Chrome extension: plain, descriptive AI titles on YouTube from a retitle server, alone or next to DeArrow.",
   "license": "MIT",
   "engines": {
     "node": ">=26"
