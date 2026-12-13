@@ -34,10 +34,11 @@ permissions:
 
 env:
   # The item's id in the Chrome Web Store: the 32 letters in its store address. Not a
-  # secret. Empty until the item exists, and every run skips until it is filled in: the
-  # store has no API to create an item, so the first version is uploaded by hand in the
-  # developer dashboard. The other four settings are the CWS_* repository secrets.
-  EXTENSION_ID: ""
+  # secret. The store has no API to create an item, so the first version (tag v0.1.0)
+  # was uploaded by hand in the developer dashboard; every later one goes through this
+  # workflow. A run skips when this is empty. The other four settings are the CWS_*
+  # repository secrets.
+  EXTENSION_ID: "cpjknobjfoliojjlpdjjianekaheaiha"
 
 # One upload at a time; a newer waiting run replaces an older waiting one.
 concurrency:
