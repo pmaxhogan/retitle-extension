@@ -15,7 +15,7 @@ It is not affiliated with YouTube, Google or DeArrow.
 
 ## Install
 
-- From the Chrome Web Store: not listed there yet.
+- From the Chrome Web Store: [Retitle - AI titles for YouTube](https://chromewebstore.google.com/detail/cpjknobjfoliojjlpdjjianekaheaiha). The listing is unlisted, so it does not show up in store search; only people with this link find it.
 - From a build ("Load unpacked"):
   1. `npm ci`
   2. `npm run build`
