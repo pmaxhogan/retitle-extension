@@ -110,14 +110,14 @@ describe("register", () => {
     expect(closed).toHaveBeenCalled();
   });
 
-  it("tells the service when the settings in local storage change, and only then", () => {
+  it("tells the service when the settings in sync storage change, and only then", () => {
     const service = fakeService();
     const { changed } = wire(service);
-    changed({ other: {} }, "local");
+    changed({ other: {} }, "sync");
     changed({ settings: {} }, "session");
-    changed({ settings: {} }, "sync");
+    changed({ settings: {} }, "local");
     expect(service.settingsChanged).not.toHaveBeenCalled();
-    changed({ settings: {}, other: {} }, "local");
+    changed({ settings: {}, other: {} }, "sync");
     expect(service.settingsChanged).toHaveBeenCalledTimes(1);
   });
 });

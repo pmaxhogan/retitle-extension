@@ -51,7 +51,7 @@ export interface Service {
   test(serverUrl: unknown, token: unknown): Promise<TestAnswer>;
   /** Forget every cached answer. The gate (a backoff, a refused token) is kept. */
   clear(): Promise<StatusAnswer>;
-  /** The settings in `chrome.storage.local` changed. */
+  /** The settings in `chrome.storage.sync` changed. */
   settingsChanged(): void;
   /** Resolves when everything changed so far is written to storage. */
   flush(): Promise<void>;

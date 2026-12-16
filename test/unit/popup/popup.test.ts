@@ -112,7 +112,10 @@ describe("popup", () => {
     const openOptionsPage = vi.fn(async () => undefined);
     vi.stubGlobal("chrome", {
       runtime: { id: "abc", sendMessage: send, openOptionsPage },
-      storage: { local: { get: async () => ({}), set: async () => undefined } },
+      storage: {
+        sync: { get: async () => ({}), set: async () => undefined },
+        local: { get: async () => ({}), remove: async () => undefined },
+      },
     });
     await import("../../../src/popup/popup.ts");
     await settle();

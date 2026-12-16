@@ -1,6 +1,6 @@
 /** Connects the service to the extension's event sources. Kept apart so a test can drive it. */
 import { isRequest, nowSeconds, type Request } from "../shared/messages.ts";
-import { SETTINGS_KEY } from "../shared/settings.ts";
+import { SETTINGS_AREA, SETTINGS_KEY } from "../shared/settings.ts";
 import type { Service } from "./service.ts";
 
 type Respond = (response: unknown) => void;
@@ -52,6 +52,6 @@ export function register(events: ChromeEvents, service: Service): void {
     return true;
   });
   events.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === "local" && SETTINGS_KEY in changes) service.settingsChanged();
+    if (areaName === SETTINGS_AREA && SETTINGS_KEY in changes) service.settingsChanged();
   });
 }

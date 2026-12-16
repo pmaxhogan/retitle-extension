@@ -1,6 +1,6 @@
 # Privacy policy for Retitle
 
-Effective 2026-12-12.
+Effective 2026-12-15.
 
 Retitle is a Chrome extension that shows plain AI-written titles on desktop YouTube. It gets those
 titles from a retitle server that you choose and enter yourself. There is no default server. This
@@ -31,8 +31,10 @@ software is open source: https://github.com/pmaxhogan/retitle
 
 ## What is stored on your computer
 
-- Your settings, including the server address and the token, in `chrome.storage.local`. They stay on
-  your computer. The extension sends the token only to the server address you entered.
+- Your settings, including the server address and the token, in `chrome.storage.sync`. When Chrome
+  Sync is on, Chrome copies them to your Google account and to your other computers signed in to it,
+  as it does for your other synced data; when it is off they stay on your computer. The extension
+  itself sends the token only to the server address you entered.
 - Answers from the server are cached in memory only (`chrome.storage.session`). They are gone when
   the browser closes.
 
@@ -51,7 +53,8 @@ extension and receives no data from it.
 
 ## Removing your data
 
-- Remove the extension, or clear its settings, to delete the stored server address and token.
+- Clear the server address and token in the options page to delete them everywhere they synced to.
+  Removing the extension deletes them from that computer.
 - The "Forget cached titles" button in the options page clears the cached answers at once.
 - Titles and request logs held by the server belong to its operator. Ask the operator to remove them.
 

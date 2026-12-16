@@ -1,4 +1,8 @@
-/** Everything the user can set. Kept in `chrome.storage.local` under SETTINGS_KEY. */
+/**
+ * Everything the user can set. Kept in `chrome.storage.sync` under SETTINGS_KEY, so Chrome Sync
+ * carries it to the user's other computers. Versions up to 0.1 kept it in `chrome.storage.local`;
+ * `loadSettings` moves it from there the first time.
+ */
 export interface Settings {
   /** Master switch. Off: every title on the page is the one YouTube sent. */
   enabled: boolean;
@@ -58,15 +62,32 @@ export function isConfigured(settings: Settings): boolean {
 }
 
 type StorageArea = Pick<chrome.storage.StorageArea, "get" | "set">;
+type LegacyArea = Pick<chrome.storage.StorageArea, "get" | "remove">;
 
-export async function loadSettings(area: StorageArea = chrome.storage.local): Promise<Settings> {
-  const stored = await area.get(SETTINGS_KEY);
-  return withDefaults(stored[SETTINGS_KEY]);
+/** The storage area change events name for the settings. */
+export const SETTINGS_AREA = "sync";
+
+/**
+ * The stored settings. When the sync area has none but the local area does (an install from
+ * before settings synced), they are copied to sync and removed from local, then returned.
+ */
+export async function loadSettings(
+  area: StorageArea = chrome.storage.sync,
+  legacy: LegacyArea = chrome.storage.local,
+): Promise<Settings> {
+  const stored = (await area.get(SETTINGS_KEY))[SETTINGS_KEY];
+  if (stored !== undefined) return withDefaults(stored);
+  const old = (await legacy.get(SETTINGS_KEY))[SETTINGS_KEY];
+  if (old === undefined) return withDefaults(undefined);
+  const clean = withDefaults(old);
+  await area.set({ [SETTINGS_KEY]: clean });
+  await legacy.remove(SETTINGS_KEY);
+  return clean;
 }
 
 export async function saveSettings(
   settings: Settings,
-  area: StorageArea = chrome.storage.local,
+  area: StorageArea = chrome.storage.sync,
 ): Promise<Settings> {
   const clean = withDefaults(settings);
   await area.set({ [SETTINGS_KEY]: clean });

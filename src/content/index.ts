@@ -1,7 +1,7 @@
 // Content script entry: wires the browser into the controller. Everything else is in
 // controller.ts (behaviour) and page.ts (what is where on a YouTube page).
 import type { TitleRequest } from "../shared/messages.ts";
-import { loadSettings, SETTINGS_KEY, withDefaults } from "../shared/settings.ts";
+import { loadSettings, SETTINGS_AREA, SETTINGS_KEY, withDefaults } from "../shared/settings.ts";
 import { Controller } from "./controller.ts";
 import { intersectionVisibility } from "./visibility.ts";
 
@@ -27,6 +27,6 @@ loadSettings().then(
 
 chrome.storage.onChanged.addListener((changes, area) => {
   const change = changes[SETTINGS_KEY];
-  if (area !== "local" || !change) return;
+  if (area !== SETTINGS_AREA || !change) return;
   controller.applySettings(withDefaults(change.newValue));
 });

@@ -439,10 +439,11 @@ describe("start up in the real page", () => {
     vi.stubGlobal("chrome", {
       runtime: { id: "abc", sendMessage: send },
       storage: {
-        local: {
+        sync: {
           get: async () => stored,
           set: async () => undefined,
         },
+        local: { get: async () => ({}), remove: async () => undefined },
       },
     });
     // The page needs an #app element, which loadPage provides.

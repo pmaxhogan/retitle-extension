@@ -39,7 +39,7 @@ function stubChrome(stored: unknown, sendMessage: (message: unknown) => Promise<
   vi.stubGlobal("chrome", {
     runtime: { sendMessage: vi.fn(sendMessage) },
     storage: {
-      local: { get: vi.fn(async () => ({ [SETTINGS_KEY]: stored })) },
+      sync: { get: vi.fn(async () => ({ [SETTINGS_KEY]: stored })) },
       onChanged: { addListener: (fn: Listener) => listeners.push(fn) },
     },
   });
@@ -76,11 +76,11 @@ describe("content script entry", () => {
     expect(FakeIntersectionObserver.last?.options?.rootMargin).toBe(ROOT_MARGIN);
 
     // Another storage area, or another key, changes nothing.
-    listeners[0]!({ [SETTINGS_KEY]: { newValue: { enabled: false } } }, "sync");
-    listeners[0]!({ other: { newValue: 1 } }, "local");
+    listeners[0]!({ [SETTINGS_KEY]: { newValue: { enabled: false } } }, "local");
+    listeners[0]!({ other: { newValue: 1 } }, "sync");
     expect(ours()).toHaveLength(2);
 
-    listeners[0]!({ [SETTINGS_KEY]: { newValue: { ...settings, enabled: false } } }, "local");
+    listeners[0]!({ [SETTINGS_KEY]: { newValue: { ...settings, enabled: false } } }, "sync");
     expect(ours()).toHaveLength(0);
     expect(FakeIntersectionObserver.last?.disconnected).toBe(true);
   });
@@ -89,7 +89,7 @@ describe("content script entry", () => {
     loadFixture("home.html");
     stubChrome(null, async () => ({ kind: "title", title: "never" }));
     const { chrome: stub } = globalThis as unknown as { chrome: typeof chrome };
-    (stub.storage.local.get as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(
+    (stub.storage.sync.get as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(
       new Error("no storage"),
     );
     const before = document.body.innerHTML;

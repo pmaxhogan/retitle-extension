@@ -44,7 +44,9 @@ extension, whose community titles it leaves alone.
 - Shorts are never asked about: the server does not title them.
 - The only host the extension talks to is the retitle server the user set. No analytics, no remote code, no
   other request. Never write a video id or the token to the console, to disk or anywhere else: answers are
-  cached in `chrome.storage.session` (memory), never in `chrome.storage.local`.
+  cached in `chrome.storage.session` (memory), never in `chrome.storage.local` or `sync`. Settings
+  (including the token) live in `chrome.storage.sync`, by the owner's choice, so they follow the user
+  through Chrome Sync; `loadSettings` moves settings an older version left in `chrome.storage.local`.
 - A title is text: put it on the page with `textContent`, never as HTML.
 - A community title the DeArrow extension is showing is never changed, hidden or replaced, and nothing of
   YouTube's or DeArrow's is written to: the extension adds its own `retitle-title` element and a stylesheet

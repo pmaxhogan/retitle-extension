@@ -18,7 +18,10 @@ function memoryArea(initial: Record<string, unknown> = {}) {
     set: async (items: Record<string, unknown>) => {
       Object.assign(data, items);
     },
-  } as unknown as Pick<chrome.storage.StorageArea, "get" | "set"> & {
+    remove: async (key: string) => {
+      delete data[key];
+    },
+  } as unknown as Pick<chrome.storage.StorageArea, "get" | "set" | "remove"> & {
     data: Record<string, unknown>;
   };
 }
@@ -84,8 +87,10 @@ describe("withDefaults", () => {
 describe("stored settings", () => {
   it("round trip through a storage area, cleaned on the way in", async () => {
     const area = memoryArea();
-    expect(await loadSettings(area)).toEqual(DEFAULT_SETTINGS);
-    expect(isConfigured(await loadSettings(area))).toBe(false);
+    const legacy = memoryArea();
+    expect(await loadSettings(area, legacy)).toEqual(DEFAULT_SETTINGS);
+    expect(isConfigured(await loadSettings(area, legacy))).toBe(false);
+    expect(area.data[SETTINGS_KEY]).toBeUndefined();
 
     const saved = await saveSettings(
       { ...DEFAULT_SETTINGS, serverUrl: "retitle.example.org", token: " t " },
@@ -93,7 +98,31 @@ describe("stored settings", () => {
     );
     expect(saved.serverUrl).toBe("https://retitle.example.org");
     expect(area.data[SETTINGS_KEY]).toEqual(saved);
-    expect(await loadSettings(area)).toEqual(saved);
+    expect(await loadSettings(area, legacy)).toEqual(saved);
     expect(isConfigured(saved)).toBe(true);
+  });
+
+  it("move settings saved by an older version from local to sync, once", async () => {
+    const area = memoryArea();
+    const legacy = memoryArea({
+      [SETTINGS_KEY]: { enabled: false, serverUrl: "retitle.example.org", token: "abc" },
+    });
+    const expected = {
+      ...DEFAULT_SETTINGS,
+      enabled: false,
+      serverUrl: "https://retitle.example.org",
+      token: "abc",
+    };
+    expect(await loadSettings(area, legacy)).toEqual(expected);
+    expect(area.data[SETTINGS_KEY]).toEqual(expected);
+    expect(SETTINGS_KEY in legacy.data).toBe(false);
+  });
+
+  it("prefer synced settings over anything left in local", async () => {
+    const synced = { ...DEFAULT_SETTINGS, serverUrl: "https://retitle.example.org", token: "new" };
+    const area = memoryArea({ [SETTINGS_KEY]: synced });
+    const legacy = memoryArea({ [SETTINGS_KEY]: { ...synced, token: "old" } });
+    expect(await loadSettings(area, legacy)).toEqual(synced);
+    expect(legacy.data[SETTINGS_KEY]).toBeDefined();
   });
 });

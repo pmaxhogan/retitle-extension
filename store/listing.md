@@ -35,7 +35,8 @@ manifest and with PRIVACY.md.
   request carries the video id. Every request carries your token. The server's operator can also see
   ordinary request data such as your IP address and user agent. Nothing goes to the author, to
   DeArrow or to anyone else. There are no analytics and no remote code. Settings, including the
-  token, are stored on your computer. Cached answers are kept in memory and are gone when the
+  token, are kept in Chrome's synced storage, so they follow you to your other computers when
+  Chrome Sync is on. Cached answers are kept in memory and are gone when the
   browser closes.
 
   Source: https://github.com/pmaxhogan/retitle-extension
@@ -56,7 +57,7 @@ manifest and with PRIVACY.md.
   retitle server the user chooses.
 - Permission justifications:
   - storage: keeps the user's settings (server address, token, on/off, mark AI titles) in
-    `chrome.storage.local`, and caches answers from the server in memory with
+    `chrome.storage.sync` (so they follow the user to their other computers), and caches answers from the server in memory with
     `chrome.storage.session`. The extension cannot work without remembering the server address.
   - Content script on https://www.youtube.com/*: finds the video titles on the page and shows the
     title the server returned. It runs only on www.youtube.com.
@@ -72,8 +73,9 @@ manifest and with PRIVACY.md.
     declared to match behaviour.
   - User activity: ticked, with the same reasoning, because titles are asked about as they appear on
     screen while the user browses YouTube.
-  - Authentication information: ticked. The token the user enters is kept on the device in
-    `chrome.storage.local` and sent only to the server address the user entered.
+  - Authentication information: ticked. The token the user enters is kept in `chrome.storage.sync`
+    (Chrome Sync carries it to the user's other computers) and sent only to the server address the
+    user entered.
   - Everything else (personally identifiable information, health, financial, authentication other
     than the token, personal communications, location, website content): not ticked. Titles shown on
     the page are not collected or stored; only answers are cached in memory.

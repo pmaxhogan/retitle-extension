@@ -92,7 +92,7 @@ export const test = base.extend<{ harness: Harness }>({
         // Wait for what was stored, not for a message on the page: the page is closed next.
         await expect
           .poll(() =>
-            page.evaluate(async (key) => (await chrome.storage.local.get(key))[key], SETTINGS_KEY),
+            page.evaluate(async (key) => (await chrome.storage.sync.get(key))[key], SETTINGS_KEY),
           )
           .toMatchObject({
             serverUrl: server.origin,

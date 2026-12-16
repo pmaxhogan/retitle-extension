@@ -52,6 +52,8 @@ author, to DeArrow or to anyone else. Read [PRIVACY.md](PRIVACY.md) for the whol
 
 - **Show retitled titles:** the master switch. Also in the toolbar popup.
 - **Server address and token:** where titles come from. Test before you save, if you like.
+  Settings are kept in Chrome's synced storage: with Chrome Sync on, they follow you to your other
+  computers, so you enter them once.
 - **Mark AI titles:** a small mark in front of titles a model wrote.
 - **Status:** working, switched off, no server set, token refused, paused until a time after an error, or
   working while the server writes no new titles for a while (titles it already has still show).
